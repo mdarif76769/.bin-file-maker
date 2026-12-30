@@ -1,0 +1,50 @@
+name: Build Wemos D1 Mini Pro BIN
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare sketch
+        run: |
+          mkdir -p OMNI_VOICE_BOT
+          cp OMNI_VOICE_BOT.ino OMNI_VOICE_BOT/OMNI_VOICE_BOT.ino
+
+      - name: Setup Arduino CLI
+        uses: arduino/setup-action@v2
+        with:
+          version: latest
+
+      - name: Install ESP8266 core & libs
+        run: |
+          arduino-cli config init --overwrite
+          arduino-cli config add board_manager.additional_urls https://arduino.esp8266.com/stable/package_esp8266com_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp8266:esp8266
+          arduino-cli lib install "Adafruit GFX Library" "Adafruit SSD1306" "WebSockets"
+
+      - name: Compile to BIN
+        run: |
+          mkdir -p build_out
+          arduino-cli compile \
+            --fqbn esp8266:esp8266:d1_mini \
+            --export-binaries \
+            --output-dir build_out \
+            OMNI_VOICE_BOT/OMNI_VOICE_BOT.ino
+
+      - name: Upload BIN artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WEMOS-D1-MINI-PRO-BIN
+          path: build_out/*.bin
+          if-no-files-found: error
